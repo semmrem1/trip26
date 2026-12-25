@@ -1252,16 +1252,15 @@ function ziel(p=lage(tag)){const f=nah?0:klemm(1-plus/2,0,1),lat=p.pt[1]*(1-.25*
   if(s){const g=klemm(1-plus,0,1);return{center:[p.pt[0]+(s.mitte[0]-p.pt[0])*g,p.pt[1]+(s.mitte[1]-p.pt[1])*g],zoom}}
   return{center:[p.pt[0],lat],zoom}}
 
-/* Relief-Kacheln: eigener Speicher, damit der Film die nächsten Orte im Voraus laden kann.
-   Zwei Adressen desselben Servers, weil Browser je Adresse nur sechs Verbindungen öffnen. */
-const KACHEL=384,TIEF=13,speicher=new Map,fertig=new Set;
-const quelle=(z,x,y)=>((x+y)%2?'https://elevation-tiles-prod.s3.amazonaws.com':'https://s3.amazonaws.com/elevation-tiles-prod')+`/terrarium/${z}/${x}/${y}.png`;
+/* Satellitenbild-Kacheln: eigener Speicher, damit der Film die nächsten Orte im Voraus laden kann. */
+const KACHEL=256,TIEF=14,speicher=new Map,fertig=new Set;
+const quelle=(z,x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/${z}/${y}/${x}.jpg`;
 function hole(id){let v=speicher.get(id);if(v){speicher.delete(id);speicher.set(id,v);return v}
   v=fetch(quelle(...id.split('/').map(Number))).then(a=>{if(!a.ok)throw Error(a.status);return a.arrayBuffer()});
   speicher.set(id,v);v.then(()=>fertig.add(id),()=>speicher.delete(id));
-  if(speicher.size>(handy?300:700)){const alt=speicher.keys().next().value;speicher.delete(alt);fertig.delete(alt)}
+  if(speicher.size>(handy?600:1200)){const alt=speicher.keys().next().value;speicher.delete(alt);fertig.delete(alt)}
   return v}
-ml.addProtocol('relief',async({url})=>({data:(await hole(url.slice(9))).slice(0)}));
+ml.addProtocol('bild',async({url})=>({data:(await hole(url.slice(7))).slice(0)}));
 function kacheln({center:[lng,lat],zoom},tz=Math.min(TIEF,Math.round(zoom+Math.log2(512/KACHEL)))){
   const n=2**tz,g=512*2**zoom/n,x=(lng+180)/360*n,y=(1-Math.asinh(Math.tan(lat*R))/Math.PI)/2*n,v=verdeckt(),w=karteEl.clientWidth/2/g,h=karteEl.clientHeight/2/g,mx=x-(v.left-v.right)/2/g,my=y-(v.top-v.bottom)/2/g,out=[];
   for(let b=Math.max(0,Math.floor(my-h));b<=Math.min(n-1,Math.floor(my+h));b++)for(let a=Math.floor(mx-w);a<=Math.floor(mx+w);a++)out.push([tz,(a%n+n)%n,b].join('/'));
@@ -1273,7 +1272,7 @@ let plan='';
 function vorausladen(){const p=lage(tag),neu=[p.k,p.ruht,nah,plus.toFixed(1),tempo].join();if(neu===plan)return;plan=neu;
   const ids=new Set,dazu=q=>{const z=ziel(q);if(z.zoom>2.5){for(const i of kacheln(z,Math.min(6,Math.floor(z.zoom))))ids.add(i);for(const i of kacheln(z))ids.add(i)}};
   dazu(p);let sek=0;const grenze=handy?15:25;
-  for(let k=Math.max(0,p.ruht?p.k+1:p.k);k<B.length&&sek<grenze*Math.min(tempo,4)&&ids.size<(handy?220:450);k++){const b=B[k];
+  for(let k=Math.max(0,p.ruht?p.k+1:p.k);k<B.length&&sek<grenze*Math.min(tempo,4)&&ids.size<(handy?400:700);k++){const b=B[k];
     /* Szenen stehen still, Flüge brauchen vor allem Mitte und Landung */
     for(const u of b.m==='flug'?[1,.5,.9]:nah&&plus<.1?[0]:[0,.25,.5,.75,1]){const i=Math.round(u*(b.p.length-1));dazu({k,b,u,ruht:false,pt:b.p[i]})}
     sek+=dauer(b)+pause(k-1)}
@@ -1303,23 +1302,22 @@ try{map=new ml.Map({container:'karte',attributionControl:false,pixelRatio:Math.m
  style:{version:8,projection:{type:'globe'},
   sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,.7,5,.4,7,0]},
   sources:{
-   dem:{type:'raster-dem',encoding:'terrarium',tileSize:KACHEL,maxzoom:TIEF,tiles:['relief://{z}/{x}/{y}'],attribution:'Relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, Grenzen: Natural Earth'},
-   grob:{type:'raster-dem',encoding:'terrarium',tileSize:512,maxzoom:6,tiles:['relief://{z}/{x}/{y}']},
+   bild:{type:'raster',tileSize:KACHEL,maxzoom:TIEF,tiles:['bild://{z}/{x}/{y}'],attribution:'<a href="https://cloudless.eox.at">EOxCloudless</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>, Grenzen: Natural Earth'},
+   grob:{type:'raster',tileSize:512,maxzoom:6,tiles:['bild://{z}/{x}/{y}']},
    grenzen:{type:'geojson',data:grenzen},
    route:{type:'geojson',tolerance:.2,data:fc(B.map(b=>linie(b.p,b.k,b.m)))},
    jetzt:{type:'geojson',data:fc([])},
    orte:{type:'geojson',data:fc(S.map(s=>({type:'Feature',properties:{i:s.i,n:S.some(v=>v.i<s.i&&v.n===s.n&&dist([v.lng,v.lat],[s.lng,s.lat])<60)?'':s.n},geometry:{type:'Point',coordinates:[s.lng,s.lat]}})))}},
   layers:[
-   {id:'grund',type:'background',paint:{'background-color':'#2f7f98'}},
-   /* grobes Relief darunter: die Karte ist nie leer, auch wenn feine Kacheln noch fehlen */
-   {id:'grobfarbe',type:'color-relief',source:'grob',paint:{'color-relief-color':['interpolate',['linear'],['elevation'],-7000,'#0f4560',-4000,'#1d617c',-2000,'#2f7f98',-200,'#62aebb',-1,'#97d0d2',0,'#c9d6b4',150,'#d9dfbd',700,'#e6dfbb',1600,'#dcc79d',2800,'#cdb394',4000,'#dcd2c8',5200,'#ffffff']}},
-   {id:'farbe',type:'color-relief',source:'dem',paint:{'color-relief-color':['interpolate',['linear'],['elevation'],-7000,'#0f4560',-4000,'#1d617c',-2000,'#2f7f98',-200,'#62aebb',-1,'#97d0d2',0,'#c9d6b4',150,'#d9dfbd',700,'#e6dfbb',1600,'#dcc79d',2800,'#cdb394',4000,'#dcd2c8',5200,'#ffffff']}},
-   {id:'schatten',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.38,'hillshade-shadow-color':'#33424a','hillshade-highlight-color':'#fffbe8','hillshade-accent-color':'#5b6a63'}},
-   {id:'grenzen',type:'line',source:'grenzen',paint:{'line-color':'#10222c','line-opacity':.35,'line-width':1}},
+   {id:'grund',type:'background',paint:{'background-color':'#0a1d33'}},
+   /* grobes Bild darunter: die Karte ist nie leer, auch wenn feine Kacheln noch fehlen */
+   {id:'grobbild',type:'raster',source:'grob',paint:{'raster-fade-duration':0}},
+   {id:'bild',type:'raster',source:'bild',paint:{'raster-fade-duration':200}},
+   {id:'grenzen',type:'line',source:'grenzen',paint:{'line-color':'#fff','line-opacity':.4,'line-width':1}},
    {id:'offen',type:'line',source:'route',layout:{'line-cap':'round'},paint:{'line-color':'#fff','line-opacity':.35,'line-width':1}},
    ...spuren('route',true),...spuren('jetzt',false),
    {id:'orte',type:'circle',source:'orte',paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,3,6,6.5],'circle-color':'#fff','circle-stroke-color':'#10222c','circle-stroke-width':2}},
-   {id:'namen',type:'symbol',source:'orte',minzoom:3.2,layout:{'text-field':['get','n'],'text-font':['Overpass Variable'],'text-size':14,'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.9,'text-justify':'auto'},paint:{'text-color':'#10222c','text-halo-color':'#fff','text-halo-width':1.8}}
+   {id:'namen',type:'symbol',source:'orte',minzoom:3.2,layout:{'text-field':['get','n'],'text-font':['Overpass Variable'],'text-size':14,'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.9,'text-justify':'auto'},paint:{'text-color':'#fff','text-halo-color':'#10222c','text-halo-width':1.6}}
   ]}})}catch(e){$('#fehler').style.display='grid';throw e}
 const rand=()=>map.setPadding(verdeckt());rand();
 map.addControl(new ml.AttributionControl({compact:handy}),'bottom-right');
