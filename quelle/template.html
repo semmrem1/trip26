@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3a4d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Weltreise">
 <meta name="robots" content="noindex,nofollow">
 <title>Unsere Weltreise 2025/26</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 8h20l8 8-8 8H2z' fill='%23f9c900' stroke='%23000' stroke-width='2'/></svg>">
@@ -11,7 +14,9 @@
 <style>
 :root{--gelb:#f9c900;--tinte:#10222c;--rot:#d3202a;--weiss:#fff;--nebel:#dfe8ea;--see:#0f3a4d;--rand:clamp(12px,2.2vw,28px);--profil:104px}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;background:var(--see);color:var(--tinte);font-family:"Overpass Variable",system-ui,sans-serif;font-size:16px;line-height:1.35}
+html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;background:var(--see);color:var(--tinte);font-family:"Overpass Variable",system-ui,sans-serif;font-size:16px;line-height:1.35}
+/* fest verankert, damit die Liste neben dem Bild die Seite auf dem Handy nicht verbreitert */
+body{position:fixed;inset:0;height:auto}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--rot);outline-offset:2px}
 #karte{isolation:isolate;position:absolute;inset:0 0 calc(var(--profil) + 52px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 42%,#2a6d86 0,#0f3a4d 70%)}
@@ -49,6 +54,7 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #hoehe{position:absolute;top:-2px;left:16px;font-size:.8rem;font-weight:650;white-space:nowrap;background:#ffffffdd;padding:2px 4px 0}
 #zeiger.rechts #hoehe{left:auto;right:16px}
 .monat{font-size:12px;font-weight:600;fill:#10222c}
+#dtag::after{content:","}
 /* Liste */
 #liste{z-index:2;position:absolute;top:0;right:0;bottom:calc(var(--profil) + 52px + env(safe-area-inset-bottom));width:min(340px,100vw);background:#fff;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .28s,visibility .28s;padding:0 0 24px}
 #liste.offen{transform:none;visibility:visible}
@@ -65,6 +71,8 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #ort{display:grid;place-items:center;color:#fff;width:22px;height:22px;border-radius:50%;background:var(--rot);border:4px solid #fff;box-shadow:0 2px 8px #0008}
 #ort:not([data-m=""]){width:40px;height:40px;border-width:3px;z-index:3}
 #ort svg{display:block}
+#ort.wartet{animation:warten 1s infinite alternate}
+@keyframes warten{to{box-shadow:0 0 0 9px #d3202a66}}
 /* Kartenknöpfe */
 #griffe{position:absolute;right:var(--rand);bottom:calc(var(--profil) + 88px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #griffe button{min-width:44px;height:44px;background:#fff;border-radius:4px;font-weight:700;font-size:1.3rem;padding:3px 10px 0;box-shadow:0 2px 8px #0a232f55}
@@ -89,8 +97,47 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #gross button:hover{background:#ffffff22}
 #gross button:focus-visible{outline-color:var(--gelb)}
 #fehler{position:absolute;inset:0;display:none;place-content:center;text-align:center;color:#fff;padding:2rem}
-@media(max-width:640px){#griffe{bottom:auto;top:146px}#legende{top:98px;right:auto;left:var(--rand);z-index:1}#gross div{flex-wrap:wrap}#gross p{width:100%}#gross button:first-of-type{padding-left:0}:root{--profil:76px}.tafel h2{font-size:1.4rem}.tafel{min-height:0;padding-block:11px 8px}#leiste button{padding-inline:6px}#leiste #play{min-width:52px;padding-inline:14px}#play b,#tempo span{display:none}#leiste{gap:0}#leiste button{font-size:.92rem;min-width:40px}#datum{position:absolute;right:var(--rand);top:-30px;background:#fff;padding:5px 9px 2px;font-size:.88rem}#listauf{margin-left:auto}#schild{bottom:calc(var(--profil) + 92px + env(safe-area-inset-bottom))}.maplibregl-ctrl-bottom-right{bottom:auto;top:92px}#fotos button{height:92px}}
-@media(max-height:560px){:root{--profil:58px}header p{display:none}}
+@media(hover:none){#leiste button:hover,.weiter:hover,#griffe button:hover{background-color:revert-layer}#leiste button:not(#play):hover{background:none}#leiste #play:hover{background:var(--tinte)}.weiter:hover,#griffe button:hover{background:#fff}#griffe #folgen:hover{background:var(--rot)}#leiste button:not(#play):active,.weiter:active{background:var(--nebel)}}
+/* Handy hoch */
+@media(max-width:640px){
+:root{--profil:72px}
+header{padding:calc(10px + env(safe-area-inset-top)) var(--rand) 40px}
+h1{font-size:1.35rem}
+header p{font-size:min(.82rem,3.35vw);margin-top:.15rem;white-space:nowrap}
+#schild{bottom:calc(var(--profil) + 62px + env(safe-area-inset-bottom));width:calc(100vw - 2*var(--rand))}
+.tafel{min-height:0;padding:10px 46px 7px 14px}
+.tafel h2{font-size:1.3rem}
+.tafel p{font-size:.92rem;margin-top:1px}
+.weiter{width:100%;padding:10px 14px 8px;min-height:44px}
+#fotos button{height:92px;border-width:3px}
+#leiste{gap:0}
+#leiste button{padding-inline:8px;font-size:.92rem}
+#leiste #play{min-width:56px;padding-inline:14px}
+#play b,#tempo span{display:none}
+#listauf{order:2}#datum{margin-left:auto;font-size:.84rem;line-height:1.15;text-align:right;padding-inline:4px 6px}#datum span{display:block}#dtag::after{content:none}#leiste #listauf{margin-left:0;width:44px;padding:0;font-size:0}#listauf::before{content:"";width:20px;height:14px;background:linear-gradient(currentColor 0 2px,#0000 2px 6px,currentColor 6px 8px,#0000 8px 12px,currentColor 12px)}
+#griffe{bottom:auto;top:calc(110px + env(safe-area-inset-top))}
+#legende{top:calc(62px + env(safe-area-inset-top));right:auto;left:var(--rand);z-index:1}
+.maplibregl-ctrl-bottom-right{bottom:auto;top:calc(56px + env(safe-area-inset-top))}
+#liste{width:100vw}
+#gross div{flex-wrap:wrap}#gross p{width:100%}#gross button:first-of-type{padding-left:0}
+}
+/* Handy quer */
+@media(max-height:560px) and (min-width:641px){
+:root{--profil:44px}
+header{padding:8px calc(var(--rand) + env(safe-area-inset-left)) 28px}header p{display:none}h1{font-size:1.2rem}
+#leiste{height:48px;padding-inline:calc(var(--rand) + env(safe-area-inset-left)) calc(var(--rand) + env(safe-area-inset-right))}
+#karte,#liste{bottom:calc(var(--profil) + 48px + env(safe-area-inset-bottom))}
+#schild{left:calc(var(--rand) + env(safe-area-inset-left));bottom:calc(var(--profil) + 58px + env(safe-area-inset-bottom));width:300px}
+.tafel{min-height:0;padding:10px 40px 7px 14px}.tafel h2{font-size:1.25rem}.tafel p{font-size:.88rem;margin-top:1px}
+.weiter{padding:8px 14px 6px;font-size:.88rem}
+#fotos button{height:72px;border-width:3px}
+#griffe{right:calc(var(--rand) + env(safe-area-inset-right));bottom:calc(var(--profil) + 78px + env(safe-area-inset-bottom))}
+#legende{top:8px;right:calc(var(--rand) + env(safe-area-inset-right));z-index:1}
+#legende[open]{max-height:calc(100dvh - 120px);overflow-y:auto}
+.monat{font-size:11px}
+}
+/* mit zwei Fingern zoomt es sich besser als mit Knöpfen */
+@media(pointer:coarse){#rein,#raus{display:none}}
 @media(prefers-reduced-motion:reduce){#liste{transition:none}}
 </style>
 </head>
@@ -113,8 +160,8 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
     <button id="next" aria-label="Nächste Station"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 2 6 6-6 6"/></svg></button>
     <button id="tempo"><span>Tempo</span><b id="tempowert">1×</b></button>
     <button id="welt">Nah</button>
-    <button id="listauf" aria-expanded="false" aria-controls="liste">Stationen</button>
-    <div id="datum"></div>
+    <button id="listauf" aria-label="Stationen" aria-expanded="false" aria-controls="liste">Stationen</button>
+    <div id="datum"><span id="dtag"></span> <span id="dzeit"></span></div>
   </div>
   <div id="profil" role="slider" tabindex="0" aria-label="Reisetag"><svg preserveAspectRatio="none"></svg><div id="zeiger"><span id="hoehe"></span></div></div>
 </footer>

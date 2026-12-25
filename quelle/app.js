@@ -58,17 +58,75 @@ const zeitBei=(b,u)=>{const x=u*b.km,j=suche(b.c,x),d=b.c[j+1]-b.c[j];return b.t
 function station(t){let i=N-1;while(i&&S[i].t>t+1e-6)i--;return i}
 const ab=i=>i>=N-1?ENDE:Math.max(S[i].t,S[i+1].t-.3);
 
-/* Kamera. Weltkugel: immer ganz im Bild und gleich gross. "Nah" folgt der Strecke im Gelände.
+/* Szenen für "Nah": Wege in derselben Stadt teilen sich einen Ausschnitt, jede längere Fahrt bekommt einen eigenen.
+   Kurze Wege unterwegs (Rastplatz, Aussichtspunkt) bleiben im Ausschnitt der Fahrt. Flüge haben keine Szene. */
+const kasten=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
+const mass=k=>dist([k[0],k[1]],[k[2],k[3]]);
+const SZENEN=[];
+{const STADT=15;let z=null;
+ for(const b of B){if(b.m==='flug'){z=null;continue}
+  const x=b.p.map(q=>q[0]),y=b.p.map(q=>q[1]),k=[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
+  if(z&&mass(kasten(z.k,k))<=STADT){z.k=kasten(z.k,k);z.b.push(b)}
+  else SZENEN.push(z={k,b:[b]})}
+ for(let i=1;i<SZENEN.length;i++){const a=SZENEN[i-1],c=SZENEN[i];
+  if(mass(a.k)>STADT&&c.b.length<3&&mass(c.k)<2&&a.b.at(-1).k+1===c.b[0].k&&mass(kasten(a.k,c.k))<mass(a.k)*1.1){a.b.push(...c.b);a.k=kasten(a.k,c.k);SZENEN.splice(i--,1)}}
+ for(const z of SZENEN){z.weite=mass(z.k);z.stadt=z.weite<=STADT;z.mitte=[(z.k[0]+z.k[2])/2,(z.k[1]+z.k[3])/2];for(const b of z.b)b.sz=z}}
+
+/* Kamera. Weltkugel: immer ganz im Bild und gleich gross. "Nah" zeigt je Szene den passenden Ausschnitt.
    plus: was man selbst hinein- oder hinausgezoomt hat, bleibt beim Abspielen bestehen. */
 let nah=false,plus=0,folgen=true,geste=false;
-const karteEl=$('#karte'),NAEHE=14;
+const karteEl=$('#karte'),NAEHE=14,handy=matchMedia('(pointer:coarse)').matches||innerWidth<640;
+/* Rand der Karte, der auf dem Handy von Titel und Schild verdeckt ist (hoch und quer) */
+const verdeckt=()=>innerWidth<640?{top:64,bottom:150,left:0,right:0}:innerHeight<=560?{top:0,bottom:0,left:300,right:0}:{top:0,bottom:0,left:0,right:0};
+const frei=()=>{const r=verdeckt();return[karteEl.clientWidth-r.left-r.right,karteEl.clientHeight-r.top-r.bottom]};
+const szZoom=z=>klemm(Math.log2(Math.min(frei()[0],frei()[1]*1.1)*42*Math.cos(z.mitte[1]*R)/Math.max(z.weite,.3)),2,13);
+/* in Ruhe gilt schon der Ausschnitt der nächsten Bewegung */
+const szene=p=>p.ruht?B[p.k+1]?.sz||p.b?.sz:p.b.sz;
 function basis(p,lat){
-  if(!nah){const d=Math.min(karteEl.clientWidth*.92,karteEl.clientHeight*.88)*1.2;return Math.log2(d*Math.PI*Math.cos(lat*R)/512)}
-  const b=p.b;if(!b)return 8;
-  const z=klemm(Math.log2(Math.min(innerWidth,innerHeight*1.2)*26/Math.max(b.weite,.3)),1.5,12.5);
-  return b.m!=='flug'?z:p.ruht?9:z+(9-z)*(1-Math.min(1,Math.sin(Math.PI*p.u)*2.5))}
-function ziel(p=lage(tag)){const f=nah?0:klemm(1-plus/2,0,1),lat=p.pt[1]*(1-.25*f);
-  return{center:[p.pt[0],lat],zoom:klemm(basis(p,lat)+plus,0,NAEHE)}}
+  if(!nah){const [w,h]=frei(),d=Math.min(w*.92,h*(innerWidth<640?.98:.88))*1.2;return Math.log2(d*Math.PI*Math.cos(lat*R)/512)}
+  const s=szene(p);if(s)return szZoom(s);
+  if(p.ruht)return 9;
+  /* Flug: vom letzten Ausschnitt hinaus und zum nächsten hinein */
+  const z=klemm(Math.log2(Math.min(innerWidth,innerHeight*1.2)*26/p.b.weite),1.5,9),n=B[p.k+(p.u<.5?-1:1)]?.sz,rand=n?Math.min(szZoom(n),11):9;
+  return rand>z?z+(rand-z)*(1-Math.min(1,Math.sin(Math.PI*p.u)*2.2)):z}
+function ziel(p=lage(tag)){const f=nah?0:klemm(1-plus/2,0,1),lat=p.pt[1]*(1-.25*f),zoom=klemm(basis(p,lat)+plus,0,NAEHE),s=nah&&szene(p);
+  /* ohne eigenen Zoom bleibt der Ausschnitt ruhig stehen, mit eigenem Zoom folgt er dem Punkt */
+  if(s){const g=klemm(1-plus,0,1);return{center:[p.pt[0]+(s.mitte[0]-p.pt[0])*g,p.pt[1]+(s.mitte[1]-p.pt[1])*g],zoom}}
+  return{center:[p.pt[0],lat],zoom}}
+
+/* Relief-Kacheln: eigener Speicher, damit der Film die nächsten Orte im Voraus laden kann.
+   Zwei Adressen desselben Servers, weil Browser je Adresse nur sechs Verbindungen öffnen. */
+const KACHEL=384,TIEF=13,speicher=new Map,fertig=new Set;
+const quelle=(z,x,y)=>((x+y)%2?'https://elevation-tiles-prod.s3.amazonaws.com':'https://s3.amazonaws.com/elevation-tiles-prod')+`/terrarium/${z}/${x}/${y}.png`;
+function hole(id){let v=speicher.get(id);if(v){speicher.delete(id);speicher.set(id,v);return v}
+  v=fetch(quelle(...id.split('/').map(Number))).then(a=>{if(!a.ok)throw Error(a.status);return a.arrayBuffer()});
+  speicher.set(id,v);v.then(()=>fertig.add(id),()=>speicher.delete(id));
+  if(speicher.size>(handy?300:700)){const alt=speicher.keys().next().value;speicher.delete(alt);fertig.delete(alt)}
+  return v}
+ml.addProtocol('relief',async({url})=>({data:(await hole(url.slice(9))).slice(0)}));
+function kacheln({center:[lng,lat],zoom},tz=Math.min(TIEF,Math.round(zoom+Math.log2(512/KACHEL)))){
+  const n=2**tz,g=512*2**zoom/n,x=(lng+180)/360*n,y=(1-Math.asinh(Math.tan(lat*R))/Math.PI)/2*n,v=verdeckt(),w=karteEl.clientWidth/2/g,h=karteEl.clientHeight/2/g,mx=x-(v.left-v.right)/2/g,my=y-(v.top-v.bottom)/2/g,out=[];
+  for(let b=Math.max(0,Math.floor(my-h));b<=Math.min(n-1,Math.floor(my+h));b++)for(let a=Math.floor(mx-w);a<=Math.floor(mx+w);a++)out.push([tz,(a%n+n)%n,b].join('/'));
+  return out}
+let reihe=[],aktiv=0;
+function lade(){while(aktiv<8&&reihe.length){const id=reihe.shift();if(speicher.has(id))continue;aktiv++;hole(id).catch(()=>{}).finally(()=>{aktiv--;lade()})}}
+/* Ausschnitte der nächsten rund 25 Filmsekunden bestimmen und ihre Kacheln der Reihe nach laden */
+let plan='';
+function vorausladen(){const p=lage(tag),neu=[p.k,p.ruht,nah,plus.toFixed(1),tempo].join();if(neu===plan)return;plan=neu;
+  const ids=new Set,dazu=q=>{const z=ziel(q);if(z.zoom>2.5){for(const i of kacheln(z,Math.min(6,Math.floor(z.zoom))))ids.add(i);for(const i of kacheln(z))ids.add(i)}};
+  dazu(p);let sek=0;const grenze=handy?15:25;
+  for(let k=Math.max(0,p.ruht?p.k+1:p.k);k<B.length&&sek<grenze*Math.min(tempo,4)&&ids.size<(handy?220:450);k++){const b=B[k];
+    /* Szenen stehen still, Flüge brauchen vor allem Mitte und Landung */
+    for(const u of b.m==='flug'?[1,.5,.9]:nah&&plus<.1?[0]:[0,.25,.5,.75,1]){const i=Math.round(u*(b.p.length-1));dazu({k,b,u,ruht:false,pt:b.p[i]})}
+    sek+=dauer(b)+pause(k-1)}
+  reihe=[...ids].filter(i=>!speicher.has(i));lade()}
+/* Der Film wartet kurz, wenn der aktuelle Ausschnitt noch zum grossen Teil fehlt */
+let gewartet=0;
+function kartefehlt(dt){const p=lage(tag),z=ziel(p);if(z.zoom<2.5||!folgen||(!p.ruht&&p.b.m==='flug'&&p.u<.97))return false;
+  const k=kacheln(z),da=k.filter(i=>fertig.has(i)).length/k.length;
+  if(da>.8){gewartet=Math.max(0,gewartet-dt);return false}
+  if(gewartet>5)return false;
+  gewartet+=dt;return true}
 
 /* Karte */
 const linie=(c,k,m)=>({type:'Feature',id:k,properties:{m},geometry:{type:'LineString',coordinates:c}});
@@ -80,19 +138,23 @@ const spuren=(quelle,schalten)=>Object.entries(MODI).flatMap(([m,{stil}])=>stil.
     layout:{'line-cap':strich&&m!=='fuss'?'butt':'round','line-join':'round'},
     paint:{'line-color':farbe,'line-width':['interpolate',['linear'],['zoom'],1,breite*.72,6,breite],...(strich?{'line-dasharray':strich}:{}),
       'line-opacity':schalten?['case',['boolean',['feature-state','da'],false],deckt,0]:deckt}}}));
-let tag=0,laeuft=false,tempo=1,letzte=-1,zeile=-2,gezeigt=0,gezeichnet=false,bereit=false;
+const ANFANG=B[0].von-1/1440;
+let tag=ANFANG,laeuft=false,tempo=1,letzte=-1,zeile=-2,gezeigt=0,gezeichnet=false,bereit=false;
 let map;
-try{map=new ml.Map({container:'karte',attributionControl:false,minZoom:0,maxZoom:NAEHE,...ziel(),
+try{map=new ml.Map({container:'karte',attributionControl:false,pixelRatio:Math.min(devicePixelRatio,2),minZoom:0,maxZoom:NAEHE,...ziel(),
  style:{version:8,projection:{type:'globe'},
   sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,.7,5,.4,7,0]},
   sources:{
-   dem:{type:'raster-dem',encoding:'terrarium',tileSize:256,maxzoom:13,tiles:['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],attribution:'Relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, Grenzen: Natural Earth'},
+   dem:{type:'raster-dem',encoding:'terrarium',tileSize:KACHEL,maxzoom:TIEF,tiles:['relief://{z}/{x}/{y}'],attribution:'Relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, Grenzen: Natural Earth'},
+   grob:{type:'raster-dem',encoding:'terrarium',tileSize:512,maxzoom:6,tiles:['relief://{z}/{x}/{y}']},
    grenzen:{type:'geojson',data:grenzen},
    route:{type:'geojson',tolerance:.2,data:fc(B.map(b=>linie(b.p,b.k,b.m)))},
    jetzt:{type:'geojson',data:fc([])},
    orte:{type:'geojson',data:fc(S.map(s=>({type:'Feature',properties:{i:s.i,n:S.some(v=>v.i<s.i&&v.n===s.n&&dist([v.lng,v.lat],[s.lng,s.lat])<60)?'':s.n},geometry:{type:'Point',coordinates:[s.lng,s.lat]}})))}},
   layers:[
    {id:'grund',type:'background',paint:{'background-color':'#2f7f98'}},
+   /* grobes Relief darunter: die Karte ist nie leer, auch wenn feine Kacheln noch fehlen */
+   {id:'grobfarbe',type:'color-relief',source:'grob',paint:{'color-relief-color':['interpolate',['linear'],['elevation'],-7000,'#0f4560',-4000,'#1d617c',-2000,'#2f7f98',-200,'#62aebb',-1,'#97d0d2',0,'#c9d6b4',150,'#d9dfbd',700,'#e6dfbb',1600,'#dcc79d',2800,'#cdb394',4000,'#dcd2c8',5200,'#ffffff']}},
    {id:'farbe',type:'color-relief',source:'dem',paint:{'color-relief-color':['interpolate',['linear'],['elevation'],-7000,'#0f4560',-4000,'#1d617c',-2000,'#2f7f98',-200,'#62aebb',-1,'#97d0d2',0,'#c9d6b4',150,'#d9dfbd',700,'#e6dfbb',1600,'#dcc79d',2800,'#cdb394',4000,'#dcd2c8',5200,'#ffffff']}},
    {id:'schatten',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.38,'hillshade-shadow-color':'#33424a','hillshade-highlight-color':'#fffbe8','hillshade-accent-color':'#5b6a63'}},
    {id:'grenzen',type:'line',source:'grenzen',paint:{'line-color':'#10222c','line-opacity':.35,'line-width':1}},
@@ -101,8 +163,9 @@ try{map=new ml.Map({container:'karte',attributionControl:false,minZoom:0,maxZoom
    {id:'orte',type:'circle',source:'orte',paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,3,6,6.5],'circle-color':'#fff','circle-stroke-color':'#10222c','circle-stroke-width':2}},
    {id:'namen',type:'symbol',source:'orte',minzoom:3.2,layout:{'text-field':['get','n'],'text-font':['Overpass Variable'],'text-size':14,'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.9,'text-justify':'auto'},paint:{'text-color':'#10222c','text-halo-color':'#fff','text-halo-width':1.8}}
   ]}})}catch(e){$('#fehler').style.display='grid';throw e}
-const rand=()=>map.setPadding({bottom:innerWidth<640?110:0});rand();
-map.addControl(new ml.AttributionControl({compact:innerWidth<640}),'bottom-right');
+const rand=()=>map.setPadding(verdeckt());rand();
+map.addControl(new ml.AttributionControl({compact:handy}),'bottom-right');
+if(handy)map.once('idle',()=>$('.maplibregl-ctrl-attrib').classList.remove('maplibregl-compact-show'));
 const punkt=document.createElement('div');punkt.id='ort';
 const marker=new ml.Marker({element:punkt,opacityWhenCovered:'0'}).setLngLat([S[0].lng,S[0].lat]).addTo(map);
 
@@ -121,8 +184,8 @@ function zeige(){
   if(punkt.dataset.m!==art){punkt.dataset.m=art;punkt.innerHTML=art?bild(art,24):''}
   if(art==='flug'){const a=map.project(p.pt),b=map.project(p.vor);punkt.firstChild.style.transform=`rotate(${Math.atan2(b.x-a.x,a.y-b.y)}rad)`}
   const x=tag/ENDE*100;$('#zeiger').style.left=x+'%';$('#zeiger').classList.toggle('rechts',x>80);
-  const ms=ortszeit(p),datum=df(ms,{day:'numeric',month:innerWidth<640?'short':'long',year:'numeric'});
-  $('#datum').textContent=`${datum}, ${df(ms,{hour:'2-digit',minute:'2-digit'})}`;
+  const ms=ortszeit(p),datum=df(ms,{day:'numeric',month:innerWidth<900?'short':'long',year:'numeric'});
+  $('#dtag').textContent=innerWidth<640?df(ms,{day:'numeric',month:'short'}):datum;$('#dzeit').textContent=df(ms,{hour:'2-digit',minute:'2-digit'});
   $('#profil').setAttribute('aria-valuenow',Math.floor(tag));$('#profil').setAttribute('aria-valuetext',datum+', '+s.n);
   if(i!==letzte){letzte=i;zeile=-2;
     const an=Date.parse(s.d),am=df(an,{day:'numeric',month:'long'}),naechte=w?Math.round((Date.parse(w.d)-an)/TAG):0;
@@ -131,7 +194,7 @@ function zeige(){
     $('#info').textContent=w?`${s.l}, ${am}`+(i?` (${naechte}\u00a0${naechte===1?'Nacht':'Nächte'})`:', Abreise'):`Zurück in der ${s.l}, ${am}`;
     if(s.notiz)$('#info').textContent+='. '+s.notiz;
     fotos(s);
-    document.querySelectorAll('#liste .s').forEach((b,j)=>j===i?(b.setAttribute('aria-current','true'),$('#liste').classList.contains('offen')&&b.scrollIntoView({block:'nearest'})):b.removeAttribute('aria-current'))}
+    document.querySelectorAll('#liste .s').forEach((b,j)=>j===i?(b.setAttribute('aria-current','true'),$('#liste').classList.contains('offen')&&zurZeile(b)):b.removeAttribute('aria-current'))}
   /* Zeile unter dem Ortsnamen: laufende Bewegung, sonst die nächste Station. Kurze Pausen im Film ändern sie nicht. */
   const neu=p.ruht?-1:p.k;
   if(neu!==zeile&&!(p.ruht&&laeuft&&zeile>=0)){zeile=neu;
@@ -140,16 +203,20 @@ function zeige(){
       $('#wicon').innerHTML=bild(art,20);$('#wname').textContent=MODI[art].n+(an?' nach '+an.n:'');$('#wkm').textContent=(p.b.km<10?p.b.km.toFixed(1):zahl(p.b.km))+' km'}
     else if(w){$('#wicon').innerHTML=bild(w.m,20);$('#wname').textContent='Weiter nach '+w.n;$('#wkm').textContent=zahl(s.km)+' km'}}
 }
-function setze(t){tag=klemm(t,0,ENDE);zeige()}
+function setze(t){tag=klemm(t,ANFANG,ENDE);zeige()}
 function mitfolgen(ja){folgen=ja;$('#folgen').hidden=ja}
 function schwenk(ms){mitfolgen(true);if(laeuft)return;const k=ziel();ruhig?map.jumpTo(k):map.easeTo({...k,duration:ms,essential:true})}
 function gehe(i){setze(S[klemm(i,0,N-1)].t);schwenk(1500)}
 
 /* Abspielen: jede Bewegung der Reihe nach. Wie lange sie im Film dauert, hängt davon ab, wie gross sie auf der Karte erscheint. */
-function dauer(b){const z=ziel({b,u:.5,ruht:false,pt:b.p[b.p.length>>1]}).zoom,px=b.km*512*2**z/(40075*Math.cos(b.p[b.p.length>>1][1]*R)),fein=nah||plus>3;
-  return klemm(px/(b.m==='flug'?190:240),fein?.9:.3,b.m==='flug'?7:fein?5:3)}
-function pause(k){const von=k<0?0:B[k].bis;
-  return S.some(s=>s.k===k&&s.fotos)?3:.06+Math.min(.35,(B[k+1].von-von)*.35)}
+function dauer(b){const q=b.p[b.p.length>>1],px=b.km*512*2**ziel({k:b.k,b,u:.5,ruht:false,pt:q}).zoom/(40075*Math.cos(q[1]*R));
+  /* Nah: grosse Distanzen gemächlich, Wege in der Stadt zügig */
+  if(nah)return b.m==='flug'?3.5+Math.sqrt(b.km)/18:b.sz.stadt?klemm(.2+px/900,.25,1.3):klemm(.9+px/330,1,4.2);
+  const fein=plus>3;return klemm(px/(b.m==='flug'?190:240),fein?.9:.3,b.m==='flug'?7:fein?5:3)}
+function pause(k){const von=k<0?0:B[k].bis,a=B[k],b=B[k+1];
+  if(S.some(s=>s.k===k&&s.fotos))return 3;
+  if(nah&&a&&b&&a.sz&&b.sz&&a.sz!==b.sz)return klemm(Math.abs(szZoom(a.sz)-szZoom(b.sz))*.25,.3,.9);
+  return b?.06+Math.min(nah?.2:.35,(b.von-von)*.35):.1}
 function weiter(dt){
   for(let n=0;n<60&&dt>0;n++){const p=lage(tag);
     if(!p.ruht){const d=dauer(p.b),rest=(1-p.u)*d;
@@ -162,16 +229,20 @@ function weiter(dt){
 function nachfuehren(dt){if(!folgen||geste)return;
   const z=ziel(),c=map.getCenter(),z0=map.getZoom(),f=1-Math.exp(-dt*(nah?7:4)),dl=((z.center[0]-c.lng)%360+540)%360-180;
   map.jumpTo({center:[c.lng+dl*f,c.lat+(z.center[1]-c.lat)*f],zoom:z0+(z.zoom-z0)*(1-Math.exp(-dt*(nah?2.2:4)))})}
+/* Bildschirm bleibt an, solange der Film läuft */
+let wach=null;
+async function wachhalten(){try{if(laeuft&&!wach&&!document.hidden){wach=await navigator.wakeLock.request('screen');wach.onrelease=()=>wach=null}else if(!laeuft&&wach)await wach.release()}catch{}}
+document.addEventListener('visibilitychange',wachhalten);
 let vor=0;
-function takt(n){if(!laeuft)return;const dt=klemm((n-vor)/1000,0,.1);vor=n;weiter(dt*tempo);zeige();nachfuehren(dt);requestAnimationFrame(takt)}
-function knopf(){$('#playicon').setAttribute('d',laeuft?'M1 1h4v14H1zM9 1h4v14H9z':'M1 0l13 8L1 16z');$('#play b').textContent=laeuft?'Pause':'Abspielen';$('#play').setAttribute('aria-label',laeuft?'Pause':'Abspielen');$('#schild').setAttribute('aria-live',laeuft?'off':'polite')}
-function stopp(){if(!laeuft)return;laeuft=false;knopf();zeige()}
-function start(){if(tag>=ENDE-.01)tag=0;map.stop();laeuft=true;mitfolgen(true);knopf();liste(false);if(innerWidth<900)$('#legende').open=false;vor=performance.now();requestAnimationFrame(takt)}
+function takt(n){if(!laeuft)return;const dt=klemm((n-vor)/1000,0,.1);vor=n;vorausladen();const fehlt=kartefehlt(dt);punkt.classList.toggle('wartet',fehlt);if(!fehlt)weiter(dt*tempo);zeige();nachfuehren(dt);requestAnimationFrame(takt)}
+function knopf(){$('#playicon').setAttribute('d',laeuft?'M1 1h4v14H1zM9 1h4v14H9z':'M1 0l13 8L1 16z');$('#play b').textContent=laeuft?'Pause':'Abspielen';$('#play').setAttribute('aria-label',laeuft?'Pause':'Abspielen');$('#schild').setAttribute('aria-live',laeuft?'off':'polite');wachhalten()}
+function stopp(){if(!laeuft)return;laeuft=false;punkt.classList.remove('wartet');knopf();zeige()}
+function start(){if(tag>=ENDE-.01)tag=ANFANG;map.stop();laeuft=true;mitfolgen(true);knopf();liste(false);if(innerWidth<900||innerHeight<=560)$('#legende').open=false;vor=performance.now();requestAnimationFrame(takt)}
 $('#play').onclick=()=>laeuft?stopp():start();
 $('#prev').onclick=()=>{const i=station(tag);gehe(!laeuft&&tag-S[i].t>.05?i:i-1)};
 $('#next').onclick=$('#weiter').onclick=()=>gehe(station(tag)+1);
 $('#tempo').onclick=()=>{tempo=tempo===8?1:tempo*2;$('#tempowert').textContent=tempo+'×'};
-$('#welt').onclick=()=>{nah=!nah;plus=0;$('#welt').textContent=nah?'Weltkugel':'Nah';schwenk(1500)};
+$('#welt').onclick=()=>{nah=!nah;plus=0;$('#welt').textContent=nah?'Kugel':'Nah';schwenk(1500)};
 $('#folgen').onclick=()=>schwenk(900);
 const zoomen=d=>{if(!folgen)return map.easeTo({zoom:map.getZoom()+d,duration:300});
   const z=ziel().zoom;plus+=klemm(z+d,0,NAEHE)-z;schwenk(300)};
@@ -187,15 +258,15 @@ addEventListener('mouseup',()=>geste&&loslassen(60));
 for(const e of['touchend','touchcancel'])addEventListener(e,t=>geste&&!t.touches.length&&loslassen(350));
 map.on('wheel',()=>{greift();loslassen(320)});map.on('dblclick',()=>{greift();loslassen(420)});
 map.on('dragstart',e=>{if(e.originalEvent&&!(e.originalEvent.touches?.length>1))mitfolgen(false)});
-map.on('click','orte',e=>{const f=e.features.map(f=>f.properties.i),j=station(tag);gehe(f.sort((a,b)=>Math.abs(a-j)-Math.abs(b-j))[0])});
+map.on('click',e=>{const q=handy?16:5,{x,y}=e.point,f=map.queryRenderedFeatures([[x-q,y-q],[x+q,y+q]],{layers:['orte']}).map(f=>f.properties.i),j=station(tag);if(f.length)gehe(f.sort((a,b)=>Math.abs(a-j)-Math.abs(b-j))[0])});
 map.on('mouseenter','orte',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','orte',()=>map.getCanvas().style.cursor='');
-map.on('load',()=>{bereit=true;zeige()});
+map.on('load',()=>{bereit=true;zeige();vorausladen()});map.on('idle',vorausladen);
 
 /* Hoehenprofil als Zeitachse */
 const pr=$('#profil'),svg=pr.querySelector('svg');
 pr.setAttribute('aria-valuemin',0);pr.setAttribute('aria-valuemax',ENDE-1);
 function profil(){const W=pr.clientWidth,H=pr.clientHeight,b=H-20,max=Math.max(...S.map(s=>s.h));
-  const y=h=>b-4-Math.sqrt(Math.max(0,h)/max)*(b-26),x=t=>t/ENDE*W;
+  const y=h=>b-4-Math.sqrt(Math.max(0,h)/max)*Math.max(14,b-26),x=t=>t/ENDE*W;
   let d=`M0 ${b}`;S.forEach((s,i)=>{d+=`L${x(s.t)} ${y(s.h)}L${x(ab(i))} ${y(s.h)}`});d+=`L${W} ${b}Z`;
   let m='',q=new Date(t0);q=Date.UTC(q.getUTCFullYear(),q.getUTCMonth()+1,1);
   for(;q<t0+ENDE*TAG;){const t=(q-t0)/TAG,D=new Date(q);m+=`<line x1="${x(t)}" x2="${x(t)}" y1="${b}" y2="${H}" stroke="#10222c" stroke-width="1"/>`;
@@ -210,10 +281,12 @@ addEventListener('resize',()=>{profil();zeige();rand();if(!laeuft&&folgen)map.ju
 /* Legende mit Kilometern je Verkehrsmittel */
 for(const [m,{n,stil:[a,b]}] of Object.entries(MODI)){const d=document.createElement('div'),km=B.reduce((s,x)=>x.m===m?s+x.km:s,0);
   d.innerHTML=`${bild(m,20)}<span>${n}</span><svg width="44" height="10" aria-hidden="true"><path d="M4 5H40" stroke="${a[0]}" stroke-width="${a[1]+1}" stroke-linecap="round"/><path d="M4 5H40" stroke="${b[0]}" stroke-width="${b[1]}" ${b[2]?`stroke-dasharray="${b[2].map(x=>x*b[1])}"`:''} stroke-linecap="${m==='fuss'?'round':'butt'}"/></svg><span>${zahl(km)} km</span>`;$('#legende').append(d)}
-$('#legende').open=innerWidth>=900;
+$('#legende').open=innerWidth>=900&&innerHeight>560;
 
 /* Liste */
-function liste(auf){$('#liste').classList.toggle('offen',auf);$('#listauf').setAttribute('aria-expanded',auf);if(auf)document.querySelector('#liste [aria-current]')?.scrollIntoView({block:'center'})}
+/* nur die Liste selbst scrollen, nicht die Seite */
+function zurZeile(b){const l=$('#liste');if(b)l.scrollTop=b.offsetTop-l.clientHeight/2}
+function liste(auf){$('#liste').classList.toggle('offen',auf);$('#listauf').setAttribute('aria-expanded',auf);if(auf)zurZeile(document.querySelector('#liste [aria-current]'))}
 $('#listauf').onclick=()=>liste(!$('#liste').classList.contains('offen'));$('#zu').onclick=()=>{liste(false);$('#listauf').focus()};
 let land='';for(const s of S){if(s.l!==land){land=s.l;const h=document.createElement('h3');h.textContent=land;$('#liste').append(h)}
   const b=document.createElement('button');b.className='s';b.append(s.n);const d=document.createElement('span');d.textContent=df(Date.parse(s.d),{day:'2-digit',month:'2-digit'});b.append(d);
@@ -239,4 +312,4 @@ const laender=new Set(S.map(s=>s.l.split(', ').pop()));laender.delete(S[0].l);
 const lang=s=>df(Date.parse(s.d),{day:'numeric',month:'long',year:'numeric'});
 $('#unter').textContent=`${lang(S[0])} bis ${lang(S[N-1])}, ${laender.size} Länder, ${zahl(B.reduce((a,b)=>a+b.km,0)/1000)}'000 km`;
 profil();knopf();zeige();
-window.__reise={map,setze,gehe,start,stopp,lage,dauer,pause,get tag(){return tag},get folgen(){return folgen},get plus(){return plus},S,B};
+window.__reise={map,setze,gehe,start,stopp,lage,dauer,pause,ziel,kacheln,fertig,SZENEN,get tag(){return tag},get folgen(){return folgen},get plus(){return plus},S,B};
