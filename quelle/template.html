@@ -14,7 +14,7 @@
 html,body{height:100%;overflow:hidden;background:var(--see);color:var(--tinte);font-family:"Overpass Variable",system-ui,sans-serif;font-size:16px;line-height:1.35}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--rot);outline-offset:2px}
-#karte{position:absolute;inset:0 0 calc(var(--profil) + 52px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 42%,#2a6d86 0,#0f3a4d 70%)}
+#karte{isolation:isolate;position:absolute;inset:0 0 calc(var(--profil) + 52px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 42%,#2a6d86 0,#0f3a4d 70%)}
 .maplibregl-ctrl-attrib{font-size:11px}
 header{position:absolute;inset:0 0 auto;padding:var(--rand) var(--rand) 56px;color:#fff;pointer-events:none;background:linear-gradient(#0a2937d9,#0a29378c 55%,#0a293700);text-shadow:0 1px 6px #0a2937}
 h1{font-size:clamp(1.5rem,3.2vw,2.5rem);font-weight:800;line-height:1;letter-spacing:-.02em}
@@ -26,7 +26,8 @@ header p{margin-top:.4rem;font-weight:500;text-wrap:balance}
 .tafel p{font-weight:550;margin-top:4px}
 .weiter{display:flex;align-items:center;gap:10px;background:#fff;width:calc(100% - 34px);padding:9px 18px 7px;text-align:left;font-size:.95rem;font-weight:550}
 .weiter span:last-child{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
-.weiter i{flex:none;width:11px;height:18px;background:linear-gradient(#fff 33%,var(--rot) 33% 66%,#fff 66%);border:1px solid #10222c55}
+.weiter #wicon{flex:none;height:20px;color:var(--rot);margin-top:-3px}
+.weiter #wname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .weiter:hover{background:var(--nebel)}
 #fotos{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
 #fotos:empty{display:none}
@@ -49,7 +50,7 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #zeiger.rechts #hoehe{left:auto;right:16px}
 .monat{font-size:12px;font-weight:600;fill:#10222c}
 /* Liste */
-#liste{position:absolute;top:0;right:0;bottom:calc(var(--profil) + 52px + env(safe-area-inset-bottom));width:min(340px,100vw);background:#fff;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .28s,visibility .28s;padding:0 0 24px}
+#liste{z-index:2;position:absolute;top:0;right:0;bottom:calc(var(--profil) + 52px + env(safe-area-inset-bottom));width:min(340px,100vw);background:#fff;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .28s,visibility .28s;padding:0 0 24px}
 #liste.offen{transform:none;visibility:visible}
 #liste h3{font-size:1.15rem;font-weight:800;padding:18px 20px 4px}
 #liste h3:first-of-type{padding-top:4px}
@@ -61,7 +62,22 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #zu{width:44px;height:44px;border-radius:4px;font-size:1rem}
 #zu:hover{background:var(--nebel)}
 .fest{white-space:nowrap}
-#ort{width:22px;height:22px;border-radius:50%;background:var(--rot);border:4px solid #fff;box-shadow:0 2px 8px #0008}
+#ort{display:grid;place-items:center;color:#fff;width:22px;height:22px;border-radius:50%;background:var(--rot);border:4px solid #fff;box-shadow:0 2px 8px #0008}
+#ort:not([data-m=""]){width:40px;height:40px;border-width:3px;z-index:3}
+#ort svg{display:block}
+/* Kartenknöpfe */
+#griffe{position:absolute;right:var(--rand);bottom:calc(var(--profil) + 88px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#griffe button{min-width:44px;height:44px;background:#fff;border-radius:4px;font-weight:700;font-size:1.3rem;padding:3px 10px 0;box-shadow:0 2px 8px #0a232f55}
+#griffe button:hover{background:var(--nebel)}
+#griffe #folgen{background:var(--rot);color:#fff;font-size:1rem;padding-inline:14px}
+#griffe #folgen[hidden]{display:none}
+#legende{position:absolute;top:var(--rand);right:var(--rand);background:#fff;border-radius:4px;box-shadow:0 2px 8px #0a232f55;font-size:.92rem}
+#legende summary{cursor:pointer;font-weight:700;padding:12px 14px 8px;min-height:44px}
+#legende[open]{padding-bottom:8px}
+#legende div{display:flex;align-items:center;gap:10px;padding:3px 14px}
+#legende svg:first-child{margin-top:-3px}
+#legende span:first-of-type{flex:1}
+#legende span:last-child{min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
 /* Foto gross */
 #gross{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#0c1d26;color:#fff}
 #gross[open]{display:grid;grid-template-rows:1fr auto}
@@ -73,7 +89,7 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 #gross button:hover{background:#ffffff22}
 #gross button:focus-visible{outline-color:var(--gelb)}
 #fehler{position:absolute;inset:0;display:none;place-content:center;text-align:center;color:#fff;padding:2rem}
-@media(max-width:640px){#gross div{flex-wrap:wrap}#gross p{width:100%}#gross button:first-of-type{padding-left:0}:root{--profil:76px}.tafel h2{font-size:1.4rem}.tafel{min-height:0;padding-block:11px 8px}#leiste button{padding-inline:6px}#leiste #play{min-width:52px;padding-inline:14px}#play b,#tempo span{display:none}#leiste{gap:0}#leiste button{font-size:.92rem;min-width:40px}#datum{position:absolute;right:var(--rand);top:-30px;background:#fff;padding:5px 9px 2px;font-size:.88rem}#listauf{margin-left:auto}#schild{bottom:calc(var(--profil) + 92px + env(safe-area-inset-bottom))}.maplibregl-ctrl-bottom-right{bottom:auto;top:92px}#fotos button{height:92px}}
+@media(max-width:640px){#griffe{bottom:auto;top:146px}#legende{top:98px;right:auto;left:var(--rand);z-index:1}#gross div{flex-wrap:wrap}#gross p{width:100%}#gross button:first-of-type{padding-left:0}:root{--profil:76px}.tafel h2{font-size:1.4rem}.tafel{min-height:0;padding-block:11px 8px}#leiste button{padding-inline:6px}#leiste #play{min-width:52px;padding-inline:14px}#play b,#tempo span{display:none}#leiste{gap:0}#leiste button{font-size:.92rem;min-width:40px}#datum{position:absolute;right:var(--rand);top:-30px;background:#fff;padding:5px 9px 2px;font-size:.88rem}#listauf{margin-left:auto}#schild{bottom:calc(var(--profil) + 92px + env(safe-area-inset-bottom))}.maplibregl-ctrl-bottom-right{bottom:auto;top:92px}#fotos button{height:92px}}
 @media(max-height:560px){:root{--profil:58px}header p{display:none}}
 @media(prefers-reduced-motion:reduce){#liste{transition:none}}
 </style>
@@ -85,8 +101,10 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
 <section id="schild" aria-live="polite">
   <div id="fotos"></div>
   <div class="tafel"><h2 id="name"></h2><p id="info"></p></div>
-  <button class="weiter" id="weiter"><i></i><span id="wname"></span><span id="wkm"></span></button>
+  <button class="weiter" id="weiter"><span id="wicon"></span><span id="wname"></span><span id="wkm"></span></button>
 </section>
+<details id="legende"><summary>Legende</summary></details>
+<div id="griffe"><button id="folgen" hidden>Mitfolgen</button><button id="rein" aria-label="Näher">+</button><button id="raus" aria-label="Weiter weg">−</button></div>
 <nav id="liste" aria-label="Alle Stationen"><div id="kopf">Stationen<button id="zu" aria-label="Liste schliessen">✕</button></div></nav>
 <footer>
   <div id="leiste">
