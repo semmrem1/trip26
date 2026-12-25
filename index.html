@@ -94,7 +94,7 @@ footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-
     <button id="prev" aria-label="Vorherige Station"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 2 5 8l6 6"/></svg></button>
     <button id="next" aria-label="Nächste Station"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 2 6 6-6 6"/></svg></button>
     <button id="tempo"><span>Tempo</span><b id="tempowert">1×</b></button>
-    <button id="welt">Übersicht</button>
+    <button id="welt">Nah</button>
     <button id="listauf" aria-expanded="false" aria-controls="liste">Stationen</button>
     <div id="datum"></div>
   </div>
@@ -1128,7 +1128,12 @@ function lage(t){let i=N-1;while(i&&S[i].t>t)i--;const a=ab(i);
   return i<N-1&&t>a?{i,f:(t-a)/(S[i+1].t-a)}:{i,f:0}}
 const zStation=i=>innerWidth<640?6.1:6.9;
 const weich=f=>f*f*(3-2*f);
+/* Weltkugel: immer ganz im Bild und gleich gross. "Nah" folgt der Strecke im Gelände. */
+let nah=false;
+const karteEl=$('#karte');
+function kugel([lng,lat]){lat*=.75;const d=Math.min(karteEl.clientWidth*.92,karteEl.clientHeight*.88)*1.2;return{center:[lng,lat],zoom:Math.log2(d*Math.PI*Math.cos(lat*R)/512)}}
 function kamera(p){const s=S[p.i];
+  if(!nah)return kugel(p.f?auf(L[p.i],weich(p.f)).pt:[s.lng,s.lat]);
   if(!p.f)return{center:[s.lng,s.lat],zoom:zStation(p.i)};
   const l=L[p.i],e=weich(p.f),z=zStation(p.i);
   const zf=Math.max(1.5,Math.min(z,Math.log2(Math.min(innerWidth,innerHeight*1.2)*30/Math.max(l.luft,1))));
@@ -1138,7 +1143,7 @@ function kamera(p){const s=S[p.i];
 const linie=c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
 const fc=features=>({type:'FeatureCollection',features});
 let map;
-try{map=new ml.Map({container:'karte',attributionControl:false,minZoom:.6,maxZoom:12,center:[175,-20],zoom:1.6,
+try{map=new ml.Map({container:'karte',attributionControl:false,minZoom:0,maxZoom:12,...kugel([S[0].lng,S[0].lat]),
  style:{version:8,projection:{type:'globe'},
   sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,.7,5,.4,7,0]},
   sources:{
@@ -1162,12 +1167,13 @@ try{map=new ml.Map({container:'karte',attributionControl:false,minZoom:.6,maxZoo
    {id:'orte',type:'circle',source:'orte',paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,3,6,6.5],'circle-color':'#fff','circle-stroke-color':'#10222c','circle-stroke-width':2}},
    {id:'namen',type:'symbol',source:'orte',minzoom:3.2,layout:{'text-field':['get','n'],'text-font':['Overpass Variable'],'text-size':14,'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.9,'text-justify':'auto'},paint:{'text-color':'#10222c','text-halo-color':'#fff','text-halo-width':1.8}}
   ]}})}catch(e){$('#fehler').style.display='grid';throw e}
+const rand=()=>map.setPadding({bottom:innerWidth<640?110:0});rand();
 map.addControl(new ml.AttributionControl({compact:innerWidth<640}),'bottom-right');
 const punkt=document.createElement('div');punkt.id='ort';
 const marker=new ml.Marker({element:punkt,opacityWhenCovered:'0'}).setLngLat([S[0].lng,S[0].lat]).addTo(map);
 
 /* Zustand und Anzeige */
-let tag=0,laeuft=false,tempo=1,letzte=-1,folgt=true,bereit=false,ueber=true;
+let tag=0,laeuft=false,tempo=1,letzte=-1,bereit=false;
 function zeige(){
   const p=lage(tag),s=S[p.i];
   const teil=p.f?auf(L[p.i],weich(p.f)):null;
@@ -1191,7 +1197,8 @@ function zeige(){
 }
 function filter(i){for(const l of['rand','weg'])map.setFilter(l,['<',['get','i'],i]);map.setFilter('touren',['<=',['get','i'],i]);map.setFilter('offen',['>=',['get','i'],i])}
 function setze(t,cam){tag=Math.max(0,Math.min(ENDE-.01,t));zeige();if(cam)map.jumpTo(kamera(lage(tag)))}
-function gehe(i){i=Math.max(0,Math.min(N-1,i));stopp();ueber=false;setze(S[i].t);const k=kamera({i,f:0});ruhig?map.jumpTo(k):map.flyTo({...k,duration:1600,essential:true})}
+function schwenk(ms){const k=kamera(lage(tag));ruhig?map.jumpTo(k):map[nah?'flyTo':'easeTo']({...k,duration:ms,essential:true})}
+function gehe(i){i=Math.max(0,Math.min(N-1,i));stopp();setze(S[i].t);schwenk(1600)}
 
 /* Abspielen: Aufenthalt und Etappe haben eine feste Filmdauer, unabhaengig von den Tagen */
 let vor=0;
@@ -1199,23 +1206,21 @@ function takt(n){if(!laeuft)return;const dt=Math.min(.06,(n-vor)/1000)*tempo;vor
   const p=lage(tag);
   if(p.i===N-1){setze(ENDE);stopp();return}
   const a=ab(p.i);
-  if(tag<a){const d=S[p.i].fotos?.length?3.2:1.1;setze(Math.min(a+1e-6,tag+(a-S[p.i].t)/d*dt),true)}
-  else{const km=L[p.i].luft,d=Math.min(6,1.3+Math.sqrt(km)/22);setze(tag+(S[p.i+1].t-a)/d*dt,true)}
+  if(tag<a){const d=S[p.i].fotos?.length?3.2:nah?1.1:.6;setze(Math.min(a+1e-6,tag+(a-S[p.i].t)/d*dt),true)}
+  else{const km=L[p.i].luft,d=Math.min(6,(nah?1.3:.5)+Math.sqrt(km)/22);setze(tag+(S[p.i+1].t-a)/d*dt,true)}
   requestAnimationFrame(takt)}
 function knopf(){$('#playicon').setAttribute('d',laeuft?'M1 1h4v14H1zM9 1h4v14H9z':'M1 0l13 8L1 16z');$('#play b').textContent=laeuft?'Pause':'Abspielen';$('#play').setAttribute('aria-label',laeuft?'Pause':'Abspielen')}
 function stopp(){laeuft=false;knopf()}
 function start(){if(tag>=ENDE-.02)tag=0;laeuft=true;knopf();liste(false);
   const los=()=>{if(laeuft){vor=performance.now();requestAnimationFrame(takt)}};
   const k=kamera(lage(tag)),c=map.getCenter();
-  ueber=false;
-  if(ruhig||(Math.abs(map.getZoom()-k.zoom)<.05&&dist([c.lng,c.lat],k.center)<20))los();
-  else{map.flyTo({...k,duration:1500,essential:true});map.once('moveend',los)}}
+  if(ruhig||(Math.abs(map.getZoom()-k.zoom)<.05&&dist([c.lng,c.lat],k.center)<(nah?20:150)))los();
+  else{schwenk(1200);map.once('moveend',los)}}
 $('#play').onclick=()=>laeuft?stopp():start();
 $('#prev').onclick=()=>gehe(lage(tag).i-1);
 $('#next').onclick=$('#weiter').onclick=()=>gehe(lage(tag).i+1);
 $('#tempo').onclick=()=>{tempo=tempo===1?2:tempo===2?4:1;$('#tempowert').textContent=tempo+'×'};
-function uebersicht(){stopp();ueber=true;const p=lage(tag),c=p.f?auf(L[p.i],p.f).pt:[S[p.i].lng,S[p.i].lat];map.flyTo({center:[c[0],c[1]*.5],zoom:innerWidth<640?1:2,duration:ruhig?0:1500,essential:true})}
-$('#welt').onclick=uebersicht;
+$('#welt').onclick=()=>{stopp();nah=!nah;$('#welt').textContent=nah?'Weltkugel':'Nah';schwenk(1500)};
 
 /* Hand an der Karte haelt den Film an */
 for(const e of['mousedown','touchstart','wheel'])map.on(e,()=>{if(laeuft)stopp()});
@@ -1234,10 +1239,10 @@ function profil(){const W=pr.clientWidth,H=pr.clientHeight,b=H-20,max=Math.max(.
     if(W-x(t)>40)m+=`<text class="monat" x="${x(t)+5}" y="${H-5}">${new Intl.DateTimeFormat('de-CH',{month:W<640?'short':'long',timeZone:'UTC'}).format(D)}</text>`;q=Date.UTC(D.getUTCFullYear(),D.getUTCMonth()+1,1)}
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=`<path d="${d}" fill="#c9d6b4"/><path d="${d}" fill="none" stroke="#10222c" stroke-width="1.5" stroke-linejoin="round"/><rect y="${b}" width="${W}" height="${H-b}" fill="#fff"/><line x1="0" x2="${W}" y1="${b}" y2="${b}" stroke="#10222c"/>${m}`}
-const zieh=e=>{const r=pr.getBoundingClientRect();ueber=false;setze((e.clientX-r.left)/r.width*ENDE,true)};
+const zieh=e=>{const r=pr.getBoundingClientRect();setze((e.clientX-r.left)/r.width*ENDE,true)};
 pr.onpointerdown=e=>{stopp();map.stop();pr.setPointerCapture(e.pointerId);zieh(e)};
 pr.onpointermove=e=>{if(pr.hasPointerCapture(e.pointerId))zieh(e)};
-addEventListener('resize',()=>{profil();zeige()});
+addEventListener('resize',()=>{profil();zeige();rand();if(!laeuft)map.jumpTo(kamera(lage(tag)))});
 
 /* Liste */
 function liste(auf){$('#liste').classList.toggle('offen',auf);$('#listauf').setAttribute('aria-expanded',auf);if(auf)document.querySelector('#liste [aria-current]')?.scrollIntoView({block:'center'})}
