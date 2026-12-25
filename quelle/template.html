@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Unsere Weltreise 2025/26</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 8h20l8 8-8 8H2z' fill='%23f9c900' stroke='%23000' stroke-width='2'/></svg>">
+<style>/*FONT*/</style>
+<style>/*MAPCSS*/</style>
+<style>
+:root{--gelb:#f9c900;--tinte:#10222c;--rot:#d3202a;--weiss:#fff;--nebel:#dfe8ea;--see:#0f3a4d;--rand:clamp(12px,2.2vw,28px);--profil:104px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--see);color:var(--tinte);font-family:"Overpass Variable",system-ui,sans-serif;font-size:16px;line-height:1.35}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
+#karte{position:absolute;inset:0 0 calc(var(--profil) + 52px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 42%,#2a6d86 0,#0f3a4d 70%)}
+.maplibregl-ctrl-attrib{font-size:11px}
+header{position:absolute;inset:0 0 auto;padding:var(--rand) var(--rand) 56px;color:#fff;pointer-events:none;background:linear-gradient(#0a2937d9,#0a29378c 55%,#0a293700);text-shadow:0 1px 6px #0a2937}
+h1{font-size:clamp(1.5rem,3.2vw,2.5rem);font-weight:800;line-height:1;letter-spacing:-.02em}
+header p{margin-top:.4rem;font-weight:500;text-wrap:balance}
+/* Wegweiser */
+#schild{position:absolute;left:var(--rand);bottom:calc(var(--profil) + 74px + env(safe-area-inset-bottom));width:min(400px,calc(100vw - 2*var(--rand)));filter:drop-shadow(0 6px 14px #0a232f66)}
+.tafel{background:var(--gelb);clip-path:polygon(0 0,calc(100% - 34px) 0,100% 50%,calc(100% - 34px) 100%,0 100%);padding:15px 50px 12px 18px;min-height:96px}
+.tafel h2{font-size:1.75rem;font-weight:800;line-height:1.05;letter-spacing:-.015em;text-wrap:balance}
+.tafel p{font-weight:550;margin-top:4px}
+.weiter{display:flex;align-items:center;gap:10px;background:#fff;width:calc(100% - 34px);padding:9px 18px 7px;text-align:left;font-size:.95rem;font-weight:550}
+.weiter span:last-child{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.weiter i{flex:none;width:11px;height:18px;background:linear-gradient(#fff 33%,var(--rot) 33% 66%,#fff 66%);border:1px solid #10222c55}
+.weiter:hover{background:var(--nebel)}
+#fotos{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+#fotos:empty{display:none}
+#fotos button{flex:none;height:128px;border:4px solid #fff;background:#fff}
+#fotos img{height:100%;width:auto;display:block}
+/* Leiste */
+footer{position:absolute;inset:auto 0 0;background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+#leiste{display:flex;align-items:center;gap:4px;height:52px;padding:0 var(--rand)}
+#leiste button{height:44px;min-width:44px;padding:3px 10px 0;font-weight:650;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#leiste button svg{margin-top:-3px}
+#leiste button:hover{background:var(--nebel)}
+#leiste #play{background:var(--tinte);color:#fff;padding-inline:16px;min-width:132px}
+#leiste #play:hover{background:#24414f}
+#datum{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:3px}
+#profil{position:relative;height:var(--profil);touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+#profil svg{position:absolute;inset:0;width:100%;height:100%}
+#zeiger{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--rot);pointer-events:none}
+#zeiger::before{content:"";position:absolute;top:0;left:-6px;width:14px;height:14px;border-radius:50%;background:var(--rot);border:3px solid #fff;box-shadow:0 0 0 1px var(--rot)}
+#hoehe{position:absolute;top:-2px;left:16px;font-size:.8rem;font-weight:650;white-space:nowrap;background:#ffffffdd;padding:2px 4px 0}
+#zeiger.rechts #hoehe{left:auto;right:16px}
+.monat{font-size:12px;font-weight:600;fill:#10222c}
+/* Liste */
+#liste{position:absolute;top:0;right:0;bottom:calc(var(--profil) + 52px + env(safe-area-inset-bottom));width:min(340px,100vw);background:#fff;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .28s,visibility .28s;padding:0 0 24px}
+#liste.offen{transform:none;visibility:visible}
+#liste h3{font-size:1.15rem;font-weight:800;padding:18px 20px 4px}
+#liste h3:first-of-type{padding-top:4px}
+#liste button.s{display:flex;width:100%;gap:12px;padding:9px 20px 6px;text-align:left}
+#liste button.s:hover{background:var(--nebel)}
+#liste button.s span{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+#liste button.s[aria-current]{background:var(--gelb);font-weight:700}
+#kopf{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#fff;padding:8px 10px 4px 20px;font-size:1.35rem;font-weight:800}
+#zu{width:44px;height:44px;border-radius:4px;font-size:1rem}
+#zu:hover{background:var(--nebel)}
+.fest{white-space:nowrap}
+#ort{width:22px;height:22px;border-radius:50%;background:var(--rot);border:4px solid #fff;box-shadow:0 2px 8px #0008}
+/* Foto gross */
+#gross{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#0c1d26;color:#fff}
+#gross[open]{display:grid;grid-template-rows:1fr auto}
+#gross::backdrop{background:#0c1d26}
+#gross img{width:100%;height:100%;object-fit:contain;min-height:0}
+#gross div{display:flex;align-items:center;gap:8px;padding:8px var(--rand) calc(8px + env(safe-area-inset-bottom))}
+#gross p{margin-right:auto}
+#gross button{height:44px;padding:3px 14px 0;font-weight:650;border-radius:4px}
+#gross button:hover{background:#ffffff22}
+#gross button:focus-visible{outline-color:var(--gelb)}
+#fehler{position:absolute;inset:0;display:none;place-content:center;text-align:center;color:#fff;padding:2rem}
+@media(max-width:640px){#gross div{flex-wrap:wrap}#gross p{width:100%}#gross button:first-of-type{padding-left:0}:root{--profil:76px}.tafel h2{font-size:1.4rem}.tafel{min-height:0;padding-block:11px 8px}#leiste button{padding-inline:6px}#leiste #play{min-width:52px;padding-inline:14px}#play b,#tempo span{display:none}#leiste{gap:0}#leiste button{font-size:.92rem;min-width:40px}#datum{position:absolute;right:var(--rand);top:-30px;background:#fff;padding:5px 9px 2px;font-size:.88rem}#listauf{margin-left:auto}#schild{bottom:calc(var(--profil) + 92px + env(safe-area-inset-bottom))}.maplibregl-ctrl-bottom-right{bottom:auto;top:92px}#fotos button{height:92px}}
+@media(max-height:560px){:root{--profil:58px}header p{display:none}}
+@media(prefers-reduced-motion:reduce){#liste{transition:none}}
+</style>
+</head>
+<body>
+<div id="karte" aria-label="Karte der Weltreise"></div>
+<div id="fehler">Die Karte braucht WebGL. Bitte öffne die Seite in einem aktuellen Browser.</div>
+<header><h1>Unsere Weltreise</h1><p id="unter"></p></header>
+<section id="schild" aria-live="polite">
+  <div id="fotos"></div>
+  <div class="tafel"><h2 id="name"></h2><p id="info"></p></div>
+  <button class="weiter" id="weiter"><i></i><span id="wname"></span><span id="wkm"></span></button>
+</section>
+<nav id="liste" aria-label="Alle Stationen"><div id="kopf">Stationen<button id="zu" aria-label="Liste schliessen">✕</button></div></nav>
+<footer>
+  <div id="leiste">
+    <button id="play"><svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor"><path id="playicon" d=""/></svg><b></b></button>
+    <button id="prev" aria-label="Vorherige Station"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 2 5 8l6 6"/></svg></button>
+    <button id="next" aria-label="Nächste Station"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 2 6 6-6 6"/></svg></button>
+    <button id="tempo"><span>Tempo</span><b id="tempowert">1×</b></button>
+    <button id="welt">Übersicht</button>
+    <button id="listauf" aria-expanded="false" aria-controls="liste">Stationen</button>
+    <div id="datum"></div>
+  </div>
+  <div id="profil" role="slider" tabindex="0" aria-label="Reisetag"><svg preserveAspectRatio="none"></svg><div id="zeiger"><span id="hoehe"></span></div></div>
+</footer>
+<dialog id="gross"><img alt=""><div><p></p><button data-d="-1">Zurück</button><button data-d="1">Weiter</button><button data-d="0">Schliessen</button></div></dialog>
+<script type="text/plain" id="worker">/*WORKER*/</script>
+<script type="text/plain" id="lib">/*LIB*/</script>
+<script type="application/json" id="daten">/*DATEN*/</script>
+<script type="module">/*APP*/</script>
+</body></html>

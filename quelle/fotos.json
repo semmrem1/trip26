@@ -1,0 +1,138 @@
+{
+ "1": [
+  {
+   "klein": "fotos/sydney-klein.jpg",
+   "gross": "fotos/sydney.jpg",
+   "text": "Harbour Bridge in Sydney",
+   "b": 217
+  }
+ ],
+ "8": [
+  {
+   "klein": "fotos/tongariro-klein.jpg",
+   "gross": "fotos/tongariro.jpg",
+   "text": "Mount Ngauruhoe im Tongariro-Nationalpark",
+   "b": 384
+  }
+ ],
+ "16": [
+  {
+   "klein": "fotos/milford-sound-klein.jpg",
+   "gross": "fotos/milford-sound.jpg",
+   "text": "Milford Sound",
+   "b": 384
+  }
+ ],
+ "36": [
+  {
+   "klein": "fotos/perito-moreno-klein.jpg",
+   "gross": "fotos/perito-moreno.jpg",
+   "text": "Perito-Moreno-Gletscher",
+   "b": 384
+  }
+ ],
+ "17": [
+  {
+   "klein": "fotos/tekapo-klein.jpg",
+   "gross": "fotos/tekapo.jpg",
+   "text": "Lupinen am Lake Tekapo",
+   "b": 192
+  }
+ ],
+ "53": [
+  {
+   "klein": "fotos/san-blas-klein.jpg",
+   "gross": "fotos/san-blas.jpg",
+   "text": "Insel im San-Blas-Archipel",
+   "b": 192
+  }
+ ],
+ "37": [
+  {
+   "klein": "fotos/torres-del-paine-klein.jpg",
+   "gross": "fotos/torres-del-paine.jpg",
+   "text": "Torres del Paine",
+   "b": 192
+  }
+ ],
+ "45": [
+  {
+   "klein": "fotos/machu-picchu-klein.jpg",
+   "gross": "fotos/machu-picchu.jpg",
+   "text": "Machu Picchu",
+   "b": 192
+  }
+ ],
+ "62": [
+  {
+   "klein": "fotos/acatenango-klein.jpg",
+   "gross": "fotos/acatenango.jpg",
+   "text": "Morgendämmerung am Acatenango",
+   "b": 341
+  }
+ ],
+ "48": [
+  {
+   "klein": "fotos/kicker-rock-klein.jpg",
+   "gross": "fotos/kicker-rock.jpg",
+   "text": "Kicker Rock vor San Cristóbal",
+   "b": 341
+  }
+ ],
+ "70": [
+  {
+   "klein": "fotos/oaxaca-klein.jpg",
+   "gross": "fotos/oaxaca.jpg",
+   "text": "Kakteenallee in Oaxaca",
+   "b": 163
+  }
+ ],
+ "72": [
+  {
+   "klein": "fotos/mazunte-klein.jpg",
+   "gross": "fotos/mazunte.jpg",
+   "text": "Abendhimmel über Mazunte",
+   "b": 192
+  }
+ ],
+ "59": [
+  {
+   "klein": "fotos/bahia-drake-klein.jpg",
+   "gross": "fotos/bahia-drake.jpg",
+   "text": "Strand bei Bahía Drake",
+   "b": 341
+  }
+ ],
+ "26": [
+  {
+   "klein": "fotos/lalomanu-klein.jpg",
+   "gross": "fotos/lalomanu.jpg",
+   "text": "Küstenstrasse im Südosten von Upolu",
+   "b": 341
+  }
+ ],
+ "67": [
+  {
+   "klein": "fotos/rendezvous-caye-klein.jpg",
+   "gross": "fotos/rendezvous-caye.jpg",
+   "text": "Rendezvous Caye",
+   "b": 307
+  }
+ ],
+ "33": [
+  {
+   "klein": "fotos/moorea-klein.jpg",
+   "gross": "fotos/moorea.jpg",
+   "text": "Bucht auf Moorea",
+   "b": 455
+  }
+ ],
+ "40": [
+  {
+   "klein": "fotos/uyuni-klein.jpg",
+   "gross": "fotos/uyuni.jpg",
+   "text": "Spiegelung im Salar de Uyuni",
+   "b": 302
+  }
+ ]
+}
